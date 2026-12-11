@@ -1,5 +1,34 @@
 # Changelog
 
+## 2026-07-11
+
+### Added
+
+- Added code-drawn cute dashboard SVG icons for dashboard cards, landing preview, and login preview.
+- Added self-drawing loading screen animation for route transitions.
+- Added automatic pending cart refresh on `/items/pending` so another device can see new pending shopping rows without manually reloading.
+- Added visible pending cart sync status, last-updated time, and manual refresh button.
+
+### Changed
+
+- Rebalanced the protected dashboard layout with a compact action strip, tighter summary cards, and a more stable desktop two-column layout.
+- Updated landing and login preview visuals to use the same dashboard icon language.
+- Improved pending cart mutation flow so delete and checkout actions refresh from the server after completing.
+- Tuned pending cart auto-refresh to poll every 10 seconds when items exist, every 30 seconds when empty, and stop while the page is hidden.
+
+## 2026-07-10
+
+### Added
+
+- Added Supabase-backed `shopping_cart_items` for cross-device pending shopping carts.
+- Added `/api/shopping-cart` CRUD route and `/api/shopping-cart/checkout` promotion route.
+- Added `/items/pending` for reviewing pending shopping items and totals before saving.
+
+### Changed
+
+- `/items/cart` now writes pending shopping rows to Supabase instead of local browser storage.
+- Checkout now promotes pending cart rows into `items` and clears the temporary cart rows.
+
 ## 2026-07-08
 
 ### Added

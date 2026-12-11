@@ -468,7 +468,9 @@ google-apps-script/
 - `/items` includes mock barcode scan, image preview, mock image auto-fill, star rating, package/size tracking, and a donut chart by category.
 - `/items` links to `/items/shopping` for a focused shopping list view.
 - `/items/shopping` shows item images/placeholders and category filters, including All.
-- `/items/cart` provides a temporary shopping cart for buying multiple items: add-to-cart first, remove items before saving, see live total price, then save all items only after checkout.
+- `/items/cart` provides a Supabase-backed pending shopping cart for buying multiple items across devices: add-to-cart first, remove items before saving, see live total price, then save all items only after checkout.
+- `/items/pending` shows only pending shopping rows from `shopping_cart_items`, with delete actions and a total before checkout.
+- `/api/shopping-cart/checkout` promotes pending cart rows into `items` and clears the pending cart.
 - Item records added in `/items` are saved through the same API backend selector; shopping list reads from the same API.
 - `/bills` shows monthly bills, can add bills, and can toggle paid/unpaid status.
 - `/notes` shows notes and tasks, can add records, can set due date/time or due in days, and can toggle tasks done.

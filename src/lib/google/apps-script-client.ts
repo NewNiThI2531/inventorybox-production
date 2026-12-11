@@ -2,6 +2,7 @@ import { getGoogleAppsScriptConfig } from "./config";
 
 export type SheetName =
   | "items"
+  | "shopping_cart_items"
   | "notes"
   | "expenses"
   | "bills"

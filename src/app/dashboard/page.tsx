@@ -1,32 +1,52 @@
 import Link from "next/link";
 import {
   CalendarClock,
-  Dumbbell,
-  NotebookPen,
   Package,
   Receipt,
   Settings,
   ShoppingCart,
-  TrendingUp,
-  Wallet,
 } from "lucide-react";
 import { LogoutButton } from "../../components/dashboard/logout-button";
 import { LanguageToggle } from "../../components/layout/language-toggle";
 import { ThemeToggle } from "../../components/layout/theme-toggle";
+import {
+  CuteDashboardIcon,
+  type CuteDashboardIconName,
+} from "../../components/ui/cute-dashboard-icon";
 import { getServerDictionary } from "../../i18n/server";
 import {
   billMapper,
   expenseMapper,
   itemMapper,
-  noteMapper,
 } from "../../lib/supabase/mappers";
-import { listSupabaseRecords } from "../../lib/supabase/records";
+import {
+  countSupabaseRecords,
+  listSupabaseRecords,
+} from "../../lib/supabase/records";
 import type { MonthlyBill } from "../../types/bill";
 import type { ExpenseRecord } from "../../types/expense";
 import type { PersonalItem } from "../../types/item";
-import type { NoteRecord } from "../../types/note";
 
 export const dynamic = "force-dynamic";
+
+type SummaryCard = {
+  label: string;
+  value: string;
+  detail: string;
+  accent: string;
+  iconName: CuteDashboardIconName;
+  cardTone: string;
+  iconTone: string;
+};
+
+type QuickLink = {
+  label: string;
+  href: string;
+  description: string;
+  iconName: CuteDashboardIconName;
+  cardTone: string;
+  tone: string;
+};
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat("en-US", {
@@ -47,37 +67,59 @@ function formatDueDate(date: string) {
 
 export default async function DashboardPage() {
   const { locale, t } = await getServerDictionary();
-  const [items, notes, expenses, bills] = await Promise.all([
-    listSupabaseRecords<PersonalItem>("items", itemMapper),
-    listSupabaseRecords<NoteRecord>("notes", noteMapper),
-    listSupabaseRecords<ExpenseRecord>("expenses", expenseMapper),
-    listSupabaseRecords<MonthlyBill>("bills", billMapper),
-  ]);
   const currentMonth = new Date().toISOString().slice(0, 7);
-  const expensesThisMonth = expenses
-    .filter((expense) => expense.date.startsWith(currentMonth))
+  const nextMonth = new Date();
+  nextMonth.setMonth(nextMonth.getMonth() + 1, 1);
+  const nextMonthKey = nextMonth.toISOString().slice(0, 7);
+  const [
+    itemCount,
+    noteCount,
+    expensesThisMonthRows,
+    unpaidBillCount,
+    recentItems,
+    upcomingBills,
+  ] = await Promise.all([
+    countSupabaseRecords("items"),
+    countSupabaseRecords("notes"),
+    listSupabaseRecords<ExpenseRecord>("expenses", expenseMapper, {
+      filters: [
+        { column: "date", operator: "gte", value: `${currentMonth}-01` },
+        { column: "date", operator: "lt", value: `${nextMonthKey}-01` },
+      ],
+    }),
+    countSupabaseRecords("bills", [
+      { column: "status", operator: "eq", value: "unpaid" },
+    ]),
+    listSupabaseRecords<PersonalItem>("items", itemMapper, {
+      order: { column: "created_at", ascending: false },
+      limit: 3,
+    }),
+    listSupabaseRecords<MonthlyBill>("bills", billMapper, {
+      filters: [{ column: "status", operator: "eq", value: "unpaid" }],
+      order: { column: "due_date", ascending: true },
+      limit: 3,
+    }),
+  ]);
+  const expensesThisMonth = expensesThisMonthRows
     .reduce((sum, expense) => sum + expense.amount, 0);
-  const unpaidBills = bills.filter((bill) => bill.status === "unpaid");
-  const recentItems = items.slice(0, 3);
-  const upcomingBills = [...unpaidBills]
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-    .slice(0, 3);
-  const summaryCards = [
+  const shopBasketLabel = locale === "th" ? "ตะกร้าซื้อของ" : "Shop basket";
+  const pendingCartLabel = locale === "th" ? "รายการรอจ่าย" : "Pending cart";
+  const summaryCards: SummaryCard[] = [
     {
       label: "Items",
-      value: String(items.length),
+      value: String(itemCount),
       detail: t.dashboard.summary.itemsDetail,
       accent: "bg-[#4F8FAF]",
-      icon: Package,
+      iconName: "items",
       cardTone: "tone-card-blue",
       iconTone: "tone-icon-blue",
     },
     {
       label: "Notes",
-      value: String(notes.length),
+      value: String(noteCount),
       detail: t.dashboard.summary.notesDetail,
       accent: "bg-[#D9AD4A]",
-      icon: NotebookPen,
+      iconName: "notes",
       cardTone: "tone-card-gold",
       iconTone: "tone-icon-gold",
     },
@@ -86,26 +128,26 @@ export default async function DashboardPage() {
       value: formatCurrency(expensesThisMonth),
       detail: t.dashboard.summary.expensesDetail,
       accent: "bg-[#D98A5F]",
-      icon: Wallet,
+      iconName: "expenses",
       cardTone: "tone-card-orange",
       iconTone: "tone-icon-orange",
     },
     {
       label: "Bills",
-      value: String(unpaidBills.length),
+      value: String(unpaidBillCount),
       detail: t.dashboard.summary.billsDetail,
       accent: "bg-[#5F7180]",
-      icon: CalendarClock,
+      iconName: "bills",
       cardTone: "tone-card-charcoal",
       iconTone: "tone-icon-charcoal",
     },
   ];
-  const quickLinks = [
+  const quickLinks: QuickLink[] = [
     {
       label: "Items",
       href: "/items",
       description: t.dashboard.links.items,
-      icon: Package,
+      iconName: "items",
       cardTone: "tone-card-blue",
       tone: "tone-icon-blue",
     },
@@ -113,7 +155,7 @@ export default async function DashboardPage() {
       label: "Notes",
       href: "/notes",
       description: t.dashboard.links.notes,
-      icon: NotebookPen,
+      iconName: "notes",
       cardTone: "tone-card-gold",
       tone: "tone-icon-gold",
     },
@@ -121,7 +163,7 @@ export default async function DashboardPage() {
       label: "Expenses",
       href: "/expenses",
       description: t.dashboard.links.expenses,
-      icon: Receipt,
+      iconName: "expenses",
       cardTone: "tone-card-orange",
       tone: "tone-icon-orange",
     },
@@ -129,7 +171,7 @@ export default async function DashboardPage() {
       label: "Bills",
       href: "/bills",
       description: t.dashboard.links.bills,
-      icon: CalendarClock,
+      iconName: "bills",
       cardTone: "tone-card-charcoal",
       tone: "tone-icon-charcoal",
     },
@@ -137,7 +179,7 @@ export default async function DashboardPage() {
       label: "Running",
       href: "/running",
       description: t.dashboard.links.running,
-      icon: TrendingUp,
+      iconName: "running",
       cardTone: "tone-card-blue",
       tone: "tone-icon-blue",
     },
@@ -145,7 +187,7 @@ export default async function DashboardPage() {
       label: "Workouts",
       href: "/workouts",
       description: t.dashboard.links.workouts,
-      icon: Dumbbell,
+      iconName: "workouts",
       cardTone: "tone-card-gold",
       tone: "tone-icon-gold",
     },
@@ -157,7 +199,7 @@ export default async function DashboardPage() {
         {/* Top navigation */}
         <header className="app-panel flex flex-col gap-4 rounded-2xl px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#0C2C5B] text-sm font-black text-white shadow-sm">
+            <div className="cute-icon grid size-10 shrink-0 place-items-center rounded-lg bg-[#0C2C5B] text-sm font-black text-white shadow-sm">
               IB
             </div>
             <div>
@@ -185,49 +227,69 @@ export default async function DashboardPage() {
           </div>
         </header>
 
-        {/* Page heading */}
-        <section className="relative overflow-hidden rounded-2xl border border-[#274A73] bg-[#12345F] px-5 py-5 text-white shadow-[0_16px_36px_rgba(12,44,91,0.14)] sm:px-6 lg:px-8">
-          <div className="pointer-events-none absolute -right-16 -top-16 size-52 rounded-full bg-[#4F8FAF]/18 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 right-24 size-40 rounded-full bg-[#D9AD4A]/10 blur-2xl" />
-          <div className="relative">
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="/items/cart"
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-[#D9AD4A] px-5 text-sm font-bold text-[#0C2C5B] shadow-[0_8px_18px_rgba(217,173,74,0.14)] transition hover:-translate-y-0.5 hover:bg-[#E3BC61] sm:w-auto"
-              >
-                <ShoppingCart className="size-4" aria-hidden="true" />
-                {t.dashboard.addItem}
-              </Link>
-              <Link
-                href="/expenses"
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/35 bg-white/20 px-5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(0,0,0,0.12)] backdrop-blur transition hover:-translate-y-0.5 hover:bg-white/25 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25 sm:w-auto"
-              >
-                <Receipt className="size-4" aria-hidden="true" />
-                Expenses
-              </Link>
-            </div>
+        {/* Primary actions */}
+        <section className="app-panel grid gap-4 rounded-2xl p-4 sm:grid-cols-[1fr_auto] sm:items-center sm:p-5">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--app-secondary)]">
+              InventoryBox
+            </p>
+            <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
+              {locale === "th" ? "แดชบอร์ดของวันนี้" : "Today dashboard"}
+            </h1>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
+              {locale === "th"
+                ? "เปิดตะกร้าซื้อของ รายการรอจ่าย และรายจ่ายได้จากจุดเดียว"
+                : "Open your shopping basket, pending cart, and expenses from one place."}
+            </p>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Link
+              href="/items/cart"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#D9AD4A] px-4 text-sm font-bold text-[#0C2C5B] shadow-[0_10px_24px_rgba(217,173,74,0.18)] transition hover:-translate-y-0.5 hover:bg-[#E3BC61]"
+            >
+              <ShoppingCart className="size-4 drop-shadow-sm" aria-hidden="true" />
+              {shopBasketLabel}
+            </Link>
+            <Link
+              href="/items/pending"
+              className="app-secondary-action inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition hover:-translate-y-0.5"
+            >
+              <ShoppingCart className="size-4 drop-shadow-sm" aria-hidden="true" />
+              {pendingCartLabel}
+            </Link>
+            <Link
+              href="/expenses"
+              className="app-secondary-action inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition hover:-translate-y-0.5"
+            >
+              <Receipt className="size-4 drop-shadow-sm" aria-hidden="true" />
+              Expenses
+            </Link>
           </div>
         </section>
 
         {/* Summary cards */}
-        <section className="grid grid-cols-2 gap-2.5 sm:gap-3 2xl:grid-cols-4">
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {summaryCards.map((card) => (
             <div
               key={card.label}
-              className={`rounded-lg border p-2 shadow-[0_8px_18px_rgba(12,44,91,0.07)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(12,44,91,0.12)] sm:rounded-xl sm:p-3.5 lg:p-4 ${card.cardTone}`}
+              className={`rounded-xl border p-3 shadow-[0_8px_18px_rgba(12,44,91,0.07)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(12,44,91,0.12)] sm:p-4 ${card.cardTone}`}
             >
               <div className="flex items-center justify-between gap-1.5 sm:gap-4">
                 <div
-                  className={`grid size-6 place-items-center rounded-md shadow-sm sm:size-8 sm:rounded-lg lg:size-9 ${card.iconTone}`}
+                  className={`cute-icon cute-icon-small grid size-8 place-items-center rounded-xl sm:size-10 ${card.iconTone}`}
                 >
-                  <card.icon className="size-3 sm:size-4 lg:size-4.5" aria-hidden="true" />
+                  <CuteDashboardIcon
+                    name={card.iconName}
+                    className="relative z-10 size-7 sm:size-9"
+                  />
                 </div>
                 <span className={`size-1.5 rounded-full sm:size-2.5 ${card.accent}`} />
               </div>
               <p className="mt-1.5 text-[10px] font-semibold leading-tight text-slate-500 sm:mt-3 sm:text-xs lg:text-sm">
                 {card.label}
               </p>
-              <p className="mt-0.5 text-lg font-bold tracking-tight text-slate-950 sm:mt-2 sm:text-2xl lg:text-[1.7rem]">
+              <p className="mt-0.5 text-lg font-bold tracking-tight text-slate-950 sm:mt-2 sm:text-2xl">
                 {card.value}
               </p>
               <p className="mt-0.5 line-clamp-1 text-[10px] leading-3 text-slate-500 sm:mt-1.5 sm:line-clamp-1 sm:text-xs sm:leading-4 lg:text-sm">
@@ -237,10 +299,10 @@ export default async function DashboardPage() {
           ))}
         </section>
 
-        <div className="grid gap-6 2xl:grid-cols-[1fr_340px]">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           {/* Main content */}
           <section className="grid gap-6">
-            <div className="app-panel rounded-2xl p-5">
+            <div className="app-panel rounded-2xl p-4 sm:p-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <h2 className="text-lg font-bold text-slate-950">
@@ -252,18 +314,21 @@ export default async function DashboardPage() {
                 </div>
               </div>
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {quickLinks.map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`group rounded-2xl border p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(12,44,91,0.12)] ${link.cardTone}`}
+                    className={`group rounded-2xl border p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(12,44,91,0.12)] ${link.cardTone}`}
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-center gap-3">
                       <div
-                        className={`grid size-11 shrink-0 place-items-center rounded-xl shadow-sm ring-1 ring-[#C8DCEB] transition group-hover:scale-105 ${link.tone}`}
+                        className={`cute-icon grid size-12 shrink-0 place-items-center rounded-2xl ring-1 ring-[#C8DCEB] transition group-hover:-rotate-3 group-hover:scale-105 ${link.tone}`}
                       >
-                        <link.icon className="size-5" aria-hidden="true" />
+                        <CuteDashboardIcon
+                          name={link.iconName}
+                          className="relative z-10 size-10"
+                        />
                       </div>
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-950">
@@ -279,9 +344,14 @@ export default async function DashboardPage() {
               </div>
             </div>
 
-            <div className="app-panel rounded-2xl p-5">
+            <div className="app-panel rounded-2xl p-4 sm:p-5">
               <h2 className="inline-flex items-center gap-2 text-lg font-bold text-slate-950">
-                <Package className="size-5 text-[#3381B1]" aria-hidden="true" />
+                <span className="cute-icon cute-icon-small tone-icon-blue grid size-8 place-items-center rounded-xl">
+                  <Package
+                    className="relative z-10 size-4 text-[#3381B1]"
+                    aria-hidden="true"
+                  />
+                </span>
                 {t.dashboard.recentItems}
               </h2>
 
@@ -311,13 +381,15 @@ export default async function DashboardPage() {
           </section>
 
           {/* Side content */}
-          <aside className="grid gap-6">
-            <div className="app-panel rounded-2xl p-5">
+          <aside className="grid content-start gap-5">
+            <div className="app-panel rounded-2xl p-4 sm:p-5">
               <h2 className="inline-flex items-center gap-2 text-lg font-bold text-slate-950">
-                <CalendarClock
-                  className="size-5 text-[#F18846]"
-                  aria-hidden="true"
-                />
+                <span className="cute-icon cute-icon-small tone-icon-orange grid size-8 place-items-center rounded-xl">
+                  <CalendarClock
+                    className="relative z-10 size-4 text-[#F18846]"
+                    aria-hidden="true"
+                  />
+                </span>
                 {t.dashboard.upcomingBills}
               </h2>
 

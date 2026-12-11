@@ -3,6 +3,7 @@ import type { ExpenseRecord } from "../../types/expense";
 import type { PersonalItem } from "../../types/item";
 import type { NoteRecord } from "../../types/note";
 import type { RunningRecord } from "../../types/running";
+import type { ShoppingCartItem } from "../../types/shopping-cart";
 import type { WorkoutRecord } from "../../types/workout";
 import type { RecordMapper } from "./records";
 
@@ -71,6 +72,38 @@ export const itemMapper: RecordMapper<PersonalItem> = {
     imageUrl: text(row.image_url),
     imageFileId: text(row.image_file_id),
     note: text(row.note),
+    created_at: text(row.created_at),
+    updated_at: text(row.updated_at),
+  }),
+};
+
+export const shoppingCartItemMapper: RecordMapper<ShoppingCartItem> = {
+  toDatabase: (record) =>
+    compact({
+      id: record.id,
+      name: record.name,
+      category: record.category,
+      quantity: record.quantity,
+      unit: record.unit,
+      price: record.price,
+      paid_price: record.paidPrice,
+      status: record.status,
+      image_url: record.imageUrl,
+      image_file_id: record.imageFileId,
+      created_at: record.created_at,
+      updated_at: record.updated_at,
+    }),
+  fromDatabase: (row) => ({
+    id: text(row.id) || "",
+    name: text(row.name) || "",
+    category: text(row.category) || "Other",
+    quantity: numberValue(row.quantity),
+    unit: text(row.unit),
+    price: nullableNumber(row.price),
+    paidPrice: nullableNumber(row.paid_price),
+    status: "pending",
+    imageUrl: text(row.image_url),
+    imageFileId: text(row.image_file_id),
     created_at: text(row.created_at),
     updated_at: text(row.updated_at),
   }),
@@ -217,4 +250,3 @@ export const workoutMapper: RecordMapper<WorkoutRecord> = {
     updated_at: text(row.updated_at),
   }),
 };
-

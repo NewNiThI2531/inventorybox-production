@@ -12,14 +12,11 @@ import {
 import { listRows } from "../../../lib/google/apps-script-client";
 import { isGoogleAppsScriptConfigured } from "../../../lib/google/config";
 import { isSupabaseConfigured } from "../../../lib/supabase/config";
+import { expenseMapper, runningMapper } from "../../../lib/supabase/mappers";
 import {
-  billMapper,
-  expenseMapper,
-  itemMapper,
-  noteMapper,
-  runningMapper,
-} from "../../../lib/supabase/mappers";
-import { listSupabaseRecords } from "../../../lib/supabase/records";
+  countSupabaseRecords,
+  listSupabaseRecords,
+} from "../../../lib/supabase/records";
 import type { MonthlyBill } from "../../../types/bill";
 import type { ExpenseRecord } from "../../../types/expense";
 import type { PersonalItem } from "../../../types/item";
@@ -72,25 +69,66 @@ export async function GET(request: NextRequest) {
     (backend === "google" || backend === "auto") &&
     isGoogleAppsScriptConfigured();
 
-  const [items, notes, expenses, bills, running] = shouldUseSupabase
-    ? await Promise.all([
-        listSupabaseRecords<PersonalItem>("items", itemMapper),
-        listSupabaseRecords<NoteRecord>("notes", noteMapper),
-        listSupabaseRecords<ExpenseRecord>("expenses", expenseMapper),
-        listSupabaseRecords<MonthlyBill>("bills", billMapper),
-        listSupabaseRecords<RunningRecord>("running_records", runningMapper),
-      ])
-    : shouldUseGoogle
-      ? await Promise.all([
-          listRows<PersonalItem>("items"),
-          listRows<NoteRecord>("notes"),
-          listRows<ExpenseRecord>("expenses"),
-          listRows<MonthlyBill>("bills"),
-          listRows<RunningRecord>("running"),
-        ])
-      : [mockItems, mockNotes, mockExpenses, mockBills, mockRunningRecords];
-
   const currentMonth = new Date().toISOString().slice(0, 7);
+  const nextMonth = new Date();
+  const currentYear = new Date().getFullYear().toString();
+
+  nextMonth.setMonth(nextMonth.getMonth() + 1, 1);
+
+  const nextMonthKey = nextMonth.toISOString().slice(0, 7);
+
+  if (shouldUseSupabase) {
+    const [items, notes, expenses, unpaidBills, running] = await Promise.all([
+      countSupabaseRecords("items"),
+      countSupabaseRecords("notes"),
+      listSupabaseRecords<ExpenseRecord>("expenses", expenseMapper, {
+        filters: [
+          { column: "date", operator: "gte", value: `${currentMonth}-01` },
+          { column: "date", operator: "lt", value: `${nextMonthKey}-01` },
+        ],
+      }),
+      countSupabaseRecords("bills", [
+        { column: "status", operator: "eq", value: "unpaid" },
+      ]),
+      listSupabaseRecords<RunningRecord>("running_records", runningMapper, {
+        filters: [
+          { column: "date", operator: "gte", value: `${currentYear}-01-01` },
+          {
+            column: "date",
+            operator: "lt",
+            value: `${Number(currentYear) + 1}-01-01`,
+          },
+        ],
+      }),
+    ]);
+
+    return NextResponse.json({
+      data: {
+        items,
+        notes,
+        expensesThisMonth: expenses.reduce(
+          (sum, expense) => sum + expense.amount,
+          0
+        ),
+        unpaidBills,
+        runningThisYear: running.reduce(
+          (sum, record) => sum + record.distanceKm,
+          0
+        ),
+      },
+      source: "supabase",
+    });
+  }
+
+  const [items, notes, expenses, bills, running] = shouldUseGoogle
+    ? await Promise.all([
+        listRows<PersonalItem>("items"),
+        listRows<NoteRecord>("notes"),
+        listRows<ExpenseRecord>("expenses"),
+        listRows<MonthlyBill>("bills"),
+        listRows<RunningRecord>("running"),
+      ])
+    : [mockItems, mockNotes, mockExpenses, mockBills, mockRunningRecords];
 
   return NextResponse.json({
     data: {

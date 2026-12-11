@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BackToDashboardLink } from "../../../components/layout/back-to-dashboard-link";
 import { ItemsCartPage } from "../../../components/items/items-cart-page";
 import { LanguageToggle } from "../../../components/layout/language-toggle";
@@ -27,13 +28,16 @@ export default async function ItemsCartRoute() {
           <div className="flex flex-wrap items-center gap-2">
             <LanguageToggle currentLocale={locale} />
             <ThemeToggle />
-            <div className="app-status-pill rounded-xl px-4 py-3 text-sm font-semibold">
-              {isThai ? "รายการชั่วคราว" : "Temporary list"}
-            </div>
+            <Link
+              href="/items/pending"
+              className="app-status-pill rounded-xl px-4 py-3 text-sm font-semibold transition hover:-translate-y-0.5"
+            >
+              {isThai ? "ดูรายการรอจ่าย" : "View pending cart"}
+            </Link>
           </div>
         </header>
 
-        <ItemsCartPage initialItems={[]} locale={locale} />
+        <ItemsCartPage locale={locale} />
       </div>
     </main>
   );

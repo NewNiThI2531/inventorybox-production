@@ -1,23 +1,27 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  CalendarClock,
-  NotebookPen,
-  Package,
-  Route,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { LanguageToggle } from "../components/layout/language-toggle";
 import { ThemeToggle } from "../components/layout/theme-toggle";
+import {
+  CuteDashboardIcon,
+  type CuteDashboardIconName,
+} from "../components/ui/cute-dashboard-icon";
 import { getServerDictionary } from "../i18n/server";
 
 export default async function HomePage() {
   const { locale, t } = await getServerDictionary();
-  const stats = [
+  const stats: Array<{
+    label: string;
+    value: string;
+    iconName: CuteDashboardIconName;
+    cardTone: string;
+    tone: string;
+    dot: string;
+  }> = [
     {
       label: t.landing.stats.items,
       value: "0",
-      icon: Package,
+      iconName: "items",
       cardTone: "tone-card-blue",
       tone: "tone-icon-blue",
       dot: "bg-[#4F8FAF]",
@@ -25,7 +29,7 @@ export default async function HomePage() {
     {
       label: t.landing.stats.notes,
       value: "0",
-      icon: NotebookPen,
+      iconName: "notes",
       cardTone: "tone-card-gold",
       tone: "tone-icon-gold",
       dot: "bg-[#D9AD4A]",
@@ -33,7 +37,7 @@ export default async function HomePage() {
     {
       label: t.landing.stats.running,
       value: "0 km",
-      icon: Route,
+      iconName: "running",
       cardTone: "tone-card-orange",
       tone: "tone-icon-orange",
       dot: "bg-[#D98A5F]",
@@ -41,7 +45,7 @@ export default async function HomePage() {
     {
       label: t.landing.stats.bills,
       value: "0",
-      icon: CalendarClock,
+      iconName: "bills",
       cardTone: "tone-card-charcoal",
       tone: "tone-icon-charcoal",
       dot: "bg-[#5F7180]",
@@ -116,7 +120,7 @@ function DashboardPreview({
   stats: Array<{
     label: string;
     value: string;
-    icon: typeof Package;
+    iconName: CuteDashboardIconName;
     cardTone: string;
     tone: string;
     dot: string;
@@ -171,9 +175,12 @@ function DashboardPreview({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div
-                    className={`grid size-8 place-items-center rounded-lg shadow-[0_6px_14px_rgba(12,44,91,0.08)] ${stat.tone}`}
+                    className={`cute-icon cute-icon-small grid size-10 place-items-center rounded-xl shadow-[0_6px_14px_rgba(12,44,91,0.08)] ${stat.tone}`}
                   >
-                    <stat.icon className="size-4" aria-hidden="true" />
+                    <CuteDashboardIcon
+                      name={stat.iconName}
+                      className="relative z-10 size-9"
+                    />
                   </div>
                   <span
                     className={`mt-1 size-2.5 rounded-full shadow-[0_0_0_4px_rgba(220,230,240,0.75)] ${stat.dot}`}

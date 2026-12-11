@@ -1,10 +1,18 @@
-import { CalendarClock, NotebookPen, Package, Receipt, Sparkles } from "lucide-react";
+import { Receipt, Sparkles } from "lucide-react";
 import { getServerDictionary } from "../../i18n/server";
+import {
+  CuteDashboardIcon,
+  type CuteDashboardIconName,
+} from "../ui/cute-dashboard-icon";
 
-const previewStats = [
-  { label: "Items", value: "0", icon: Package },
-  { label: "Notes", value: "0", icon: NotebookPen },
-  { label: "Bills", value: "0", icon: CalendarClock },
+const previewStats: Array<{
+  label: string;
+  value: string;
+  iconName: CuteDashboardIconName;
+}> = [
+  { label: "Items", value: "0", iconName: "items" },
+  { label: "Notes", value: "0", iconName: "notes" },
+  { label: "Bills", value: "0", iconName: "bills" },
 ];
 
 export async function LoginPreviewPanel() {
@@ -46,7 +54,12 @@ export async function LoginPreviewPanel() {
             key={stat.label}
             className="rounded-lg border border-white/10 bg-white/[0.07] p-4 shadow-sm backdrop-blur"
           >
-            <stat.icon className="size-5 text-[#F3BC3C]" aria-hidden="true" />
+            <div className="cute-icon cute-icon-small grid size-11 place-items-center rounded-xl bg-white/10">
+              <CuteDashboardIcon
+                name={stat.iconName}
+                className="relative z-10 size-10"
+              />
+            </div>
             <p className="mt-3 text-xs text-slate-300">{stat.label}</p>
             <p className="mt-1 text-2xl font-bold">{stat.value}</p>
           </div>
